@@ -2,7 +2,9 @@
 
 An [Omarchy](https://omarchy.org) bar widget that shows today’s Bible verse.
 
-Click the book icon (or press your hotkey) to read the full passage. Defaults to **ESV**; you can cycle to NIV or KJV from the panel or keyboard.
+Click the book icon (or press your hotkey) to read the full passage. Defaults to **ESV**; cycle to NIV or KJV from the panel or keyboard.
+
+The daily *reference* follows the [YouVersion](https://www.youversion.com/) / Bible App Verse of the Day calendar (so it matches what you see in the app). Verse *text* is loaded separately in your chosen translation.
 
 ![preview](preview.png)
 
@@ -54,8 +56,8 @@ In the open panel, the version button (labeled ESV / NIV / KJV) does the same cy
 
 ## How it works
 
-1. Today’s **reference** comes from [OurManna](https://www.ourmanna.com/).
-2. The **text** is loaded in your preferred version from [Midvash](https://api.midvash.com/) (ESV, NIV, or KJV).
+1. Today’s **reference** comes from YouVersion’s public Verse of the Day calendar (day-of-year → USFM refs). This plugin is **not** affiliated with YouVersion or Life.Church; that calendar endpoint is unofficial and could change.
+2. The **text** is loaded in your preferred version from [Midvash](https://api.midvash.com/) (ESV, NIV, or KJV). We do not pull copyrighted Bible text from YouVersion.
 3. Results are cached under `~/.cache/omarchy-votd/` for that day + version.
 
 ## Remove
@@ -66,7 +68,7 @@ omarchy plugin remove bobby.verse-of-day
 
 ## Requirements
 
-Omarchy with `omarchy-shell`, `curl`, and `wl-copy` (already on a normal Omarchy install).
+Omarchy with `omarchy-shell`, `curl`, and `wl-copy` (already on a normal Omarchy install). Network access to `nodejs.bible.com` (calendar) and `api.midvash.com` (text).
 
 ## License
 
@@ -74,6 +76,6 @@ MIT
 
 ## Credits
 
-Daily verse selection provided by [OurManna](https://www.ourmanna.com/). Translation text via [Midvash](https://api.midvash.com/). Not affiliated with YouVersion or Life.Church.
+Verse of the Day calendar courtesy of [YouVersion](https://www.youversion.com/) / [Bible.com](https://www.bible.com/). Translation text via [Midvash](https://api.midvash.com/). Not affiliated with YouVersion, Life.Church, or YouVersion’s Bible App.
 
 Inspired by [DHH](https://x.com/dhh) & [NetworkChuck](https://x.com/NetworkChuck).

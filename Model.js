@@ -1,8 +1,31 @@
 .pragma library
 
-var OURMANNA_URL = "https://beta.ourmanna.com/api/v1/get/?format=json&order=daily"
+// YouVersion publishes a day-of-year Verse of the Day calendar as USFM refs.
+// Unofficial community endpoint (reference list only — not verse text).
+var YOUVERSION_VOTD_URL = "https://nodejs.bible.com/api/moments/votd/3.1"
+
 var VERSIONS = ["ESV", "NIV", "KJV"]
 var DEFAULT_VERSION = "ESV"
+
+// Common USFM book ids → English names (Protestant canon)
+var USFM_BOOKS = {
+  "GEN": "Genesis", "EXO": "Exodus", "LEV": "Leviticus", "NUM": "Numbers", "DEU": "Deuteronomy",
+  "JOS": "Joshua", "JDG": "Judges", "RUT": "Ruth", "1SA": "1 Samuel", "2SA": "2 Samuel",
+  "1KI": "1 Kings", "2KI": "2 Kings", "1CH": "1 Chronicles", "2CH": "2 Chronicles",
+  "EZR": "Ezra", "NEH": "Nehemiah", "EST": "Esther", "JOB": "Job", "PSA": "Psalm", "PS": "Psalm",
+  "PRO": "Proverbs", "ECC": "Ecclesiastes", "SNG": "Song of Solomon", "ISA": "Isaiah",
+  "JER": "Jeremiah", "LAM": "Lamentations", "EZK": "Ezekiel", "DAN": "Daniel",
+  "HOS": "Hosea", "JOL": "Joel", "AMO": "Amos", "OBA": "Obadiah", "JON": "Jonah",
+  "MIC": "Micah", "NAM": "Nahum", "HAB": "Habakkuk", "ZEP": "Zephaniah", "HAG": "Haggai",
+  "ZEC": "Zechariah", "MAL": "Malachi",
+  "MAT": "Matthew", "MRK": "Mark", "LUK": "Luke", "JHN": "John",
+  "ACT": "Acts", "ROM": "Romans", "1CO": "1 Corinthians", "2CO": "2 Corinthians",
+  "GAL": "Galatians", "EPH": "Ephesians", "PHP": "Philippians", "COL": "Colossians",
+  "1TH": "1 Thessalonians", "2TH": "2 Thessalonians", "1TI": "1 Timothy", "2TI": "2 Timothy",
+  "TIT": "Titus", "PHM": "Philemon", "HEB": "Hebrews", "JAS": "James",
+  "1PE": "1 Peter", "2PE": "2 Peter", "1JN": "1 John", "2JN": "2 John", "3JN": "3 John",
+  "JUD": "Jude", "REV": "Revelation"
+}
 
 function todayKey(date) {
   var d = date || new Date()
@@ -10,6 +33,14 @@ function todayKey(date) {
   var m = d.getMonth() + 1
   var day = d.getDate()
   return y + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day
+}
+
+function dayOfYear(date) {
+  var d = date || new Date()
+  var start = new Date(d.getFullYear(), 0, 0)
+  var diff = d - start
+  var oneDay = 1000 * 60 * 60 * 24
+  return Math.floor(diff / oneDay)
 }
 
 function emptyVerse() {
@@ -33,21 +64,58 @@ function nextVersion(current) {
   return VERSIONS[(idx + 1) % VERSIONS.length]
 }
 
+function parseUsfmToken(token) {
+  // e.g. JHN.1.14 or ISA.43.18
+  var parts = String(token || "").toUpperCase().split(".")
+  if (parts.length < 3) return null
+  var book = USFM_BOOKS[parts[0]]
+  if (!book) return null
+  var chapter = parseInt(parts[1], 10)
+  var verse = parseInt(parts[2], 10)
+  if (!chapter || !verse) return null
+  return { book: book, chapter: chapter, verse: verse, usfmBook: parts[0] }
+}
+
+function usfmListToReference(usfmList) {
+  if (!usfmList || !usfmList.length) return ""
+  var parsed = []
+  for (var i = 0; i < usfmList.length; i++) {
+    var p = parseUsfmToken(usfmList[i])
+    if (p) parsed.push(p)
+  }
+  if (!parsed.length) return ""
+  var first = parsed[0]
+  var last = parsed[parsed.length - 1]
+  if (parsed.length === 1)
+    return first.book + " " + first.chapter + ":" + first.verse
+  if (first.book === last.book && first.chapter === last.chapter)
+    return first.book + " " + first.chapter + ":" + first.verse + "-" + last.verse
+  if (first.book === last.book)
+    return first.book + " " + first.chapter + ":" + first.verse + "-" + last.chapter + ":" + last.verse
+  return first.book + " " + first.chapter + ":" + first.verse
+}
+
+function parseYouVersionVotd(raw, date) {
+  try {
+    var data = JSON.parse(String(raw || ""))
+    var list = data && data.votd ? data.votd : null
+    if (!list || !list.length) return ""
+    var doy = dayOfYear(date)
+    var entry = null
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].day === doy) { entry = list[i]; break }
+    }
+    if (!entry || !entry.usfm) return ""
+    return usfmListToReference(entry.usfm)
+  } catch (e) {
+    return ""
+  }
+}
+
 function midvashUrl(reference, version) {
   var ver = normalizeVersion(version).toLowerCase()
   var ref = encodeURIComponent(String(reference || "").replace(/^\s+|\s+$/g, ""))
   return "https://api.midvash.com/v1/passages?refs=" + ref + "&version=" + ver
-}
-
-function parseOurManna(raw) {
-  try {
-    var data = JSON.parse(String(raw || ""))
-    var details = data && data.verse && data.verse.details ? data.verse.details : null
-    if (!details || !details.reference) return ""
-    return String(details.reference).replace(/^\s+|\s+$/g, "")
-  } catch (e) {
-    return ""
-  }
 }
 
 function parseMidvash(raw, dateKey, version) {
@@ -112,7 +180,6 @@ function shortLabel(reference) {
 function bibleComUrl(reference, version) {
   var q = encodeURIComponent(String(reference || "").replace(/^\s+|\s+$/g, ""))
   var ver = normalizeVersion(version).toLowerCase()
-  // bible.com version slugs: 59=ESV, 111=NIV, 1=KJV (search still works with q alone)
   return "https://www.bible.com/search/bible?q=" + q + "&version_id=" + ({
     "esv": "59",
     "niv": "111",

@@ -177,17 +177,17 @@ Panel {
     }
   }
 
-  // Step 1: OurManna daily reference
+  // Step 1: YouVersion daily reference (USFM calendar)
   Process {
     id: fetchProc
-    command: ["curl", "-fsS", "--max-time", "8", Model.OURMANNA_URL]
+    command: ["curl", "-fsS", "--max-time", "12", "-A", "omarchy-verse-of-day", Model.YOUVERSION_VOTD_URL]
     stdout: StdioCollector {
       onStreamFinished: {
-        var ref = Model.parseOurManna(text)
+        var ref = Model.parseYouVersionVotd(text)
         if (!ref) {
           root.loading = false
           root.fetchFailed = true
-          root.statusNote = "Couldn’t get today’s reference"
+          root.statusNote = "Couldn’t get today’s YouVersion reference"
           return
         }
         root.pendingReference = ref
@@ -350,7 +350,7 @@ Panel {
 
         Text {
           width: parent.width
-          text: "Daily pick via OurManna · text via Midvash · Escape to close"
+          text: "VOTD calendar via YouVersion · text via Midvash · Escape to close"
           color: root.barForeground
           opacity: 0.45
           font.family: root.bar ? root.bar.fontFamily : Style.font.family
