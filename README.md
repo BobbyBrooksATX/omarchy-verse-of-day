@@ -75,3 +75,5 @@ MIT
 ## Credits
 
 Daily verse selection provided by [OurManna](https://www.ourmanna.com/). Translation text via [Midvash](https://api.midvash.com/). Not affiliated with YouVersion or Life.Church.
+
+Inspired by [DHH](https://x.com/dhh) & [NetworkChuck](https://x.com/NetworkChuck).
