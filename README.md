@@ -2,7 +2,7 @@
 
 An [Omarchy](https://omarchy.org) bar widget that shows today’s Bible verse.
 
-Click the book icon (or press your hotkey) to read the full passage. Defaults to **ESV**; cycle to NIV or KJV from the panel or keyboard.
+Click the cross icon on the bar (or press your hotkey) to read the full passage. Defaults to **ESV**; cycle to NIV or KJV from the panel or keyboard.
 
 The daily *reference* follows the [YouVersion](https://www.youversion.com/) / Bible App Verse of the Day calendar (so it matches what you see in the app). Verse *text* is loaded separately in your chosen translation.
 
