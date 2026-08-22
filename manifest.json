@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "bobby.verse-of-day",
+  "name": "Verse of the Day",
+  "version": "1.0.0",
+  "author": "Bobby Brooks",
+  "license": "MIT",
+  "description": "Daily Bible verse on the Omarchy bar. Click the book icon to read it.",
+  "homepage": "https://github.com/BobbyBrooksATX/omarchy-verse-of-day",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Verse of the Day",
+    "description": "Shows today's Scripture reference; open the panel for the full verse.",
+    "category": "Info",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}
