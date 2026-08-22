@@ -79,3 +79,9 @@ MIT
 Verse of the Day calendar courtesy of [YouVersion](https://www.youversion.com/) / [Bible.com](https://www.bible.com/). Translation text via [Midvash](https://api.midvash.com/). Not affiliated with YouVersion, Life.Church, or YouVersion’s Bible App.
 
 Inspired by [DHH](https://x.com/dhh) & [NetworkChuck](https://x.com/NetworkChuck).
+
+## Hardening
+
+- Remote fetches use `curl --max-filesize` plus `head -c` so `StdioCollector` cannot buffer unbounded bodies (64 KiB YouVersion calendar, 16 KiB Midvash).
+- Prefs/cache are not loaded via `FileView.text()`; FileView only watches for changes, and reads go through size-capped `head -c` (512 B / 8 KiB).
+- Verse/reference text is sanitized and shown with `textFormat: Text.PlainText` so API content cannot hit QML AutoText/HTML sinks.

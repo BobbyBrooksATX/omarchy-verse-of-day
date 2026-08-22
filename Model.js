@@ -7,6 +7,15 @@ var YOUVERSION_VOTD_URL = "https://nodejs.bible.com/api/moments/votd/3.1"
 var VERSIONS = ["ESV", "NIV", "KJV"]
 var DEFAULT_VERSION = "ESV"
 
+// Hard caps so a hostile/huge response or on-disk file cannot balloon the shell.
+var MAX_YOUVERSION_BYTES = 65536   // calendar JSON (~18KB today)
+var MAX_MIDVASH_BYTES = 16384      // single passage payload
+var MAX_CACHE_BYTES = 8192
+var MAX_PREFS_BYTES = 512
+var MAX_VERSE_CHARS = 4000
+var MAX_REFERENCE_CHARS = 120
+
+
 // Common USFM book ids → English names (Protestant canon)
 var USFM_BOOKS = {
   "GEN": "Genesis", "EXO": "Exodus", "LEV": "Leviticus", "NUM": "Numbers", "DEU": "Deuteronomy",
@@ -95,8 +104,30 @@ function usfmListToReference(usfmList) {
   return first.book + " " + first.chapter + ":" + first.verse
 }
 
+
+function tooLarge(raw, maxBytes) {
+  return String(raw || "").length > maxBytes
+}
+
+function clampChars(s, maxChars) {
+  var t = String(s || "")
+  if (t.length <= maxChars) return t
+  return t.slice(0, maxChars)
+}
+
+// Strip markup/control so remote text is safe for QML Text (default AutoText).
+function sanitizeDisplayText(s, maxChars) {
+  var t = String(s || "")
+  // Drop NULs and other C0 controls except tab/newline
+  t = t.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+  // Neutralize tag-like sequences AutoText might interpret
+  t = t.replace(/</g, "‹").replace(/>/g, "›")
+  return clampChars(t, maxChars || MAX_VERSE_CHARS)
+}
+
 function parseYouVersionVotd(raw, date) {
   try {
+    if (tooLarge(raw, MAX_YOUVERSION_BYTES)) return ""
     var data = JSON.parse(String(raw || ""))
     var list = data && data.votd ? data.votd : null
     if (!list || !list.length) return ""
@@ -120,12 +151,13 @@ function midvashUrl(reference, version) {
 
 function parseMidvash(raw, dateKey, version) {
   try {
+    if (tooLarge(raw, MAX_MIDVASH_BYTES)) return emptyVerse()
     var data = JSON.parse(String(raw || ""))
     var item = data && data.data && data.data.length ? data.data[0] : null
     if (!item || !item.text || !item.reference) return emptyVerse()
     return {
-      text: String(item.text).replace(/^\s+|\s+$/g, ""),
-      reference: String(item.reference).replace(/^\s+|\s+$/g, ""),
+      text: sanitizeDisplayText(String(item.text).replace(/^\s+|\s+$/g, ""), MAX_VERSE_CHARS),
+      reference: sanitizeDisplayText(String(item.reference).replace(/^\s+|\s+$/g, ""), MAX_REFERENCE_CHARS),
       version: normalizeVersion(version || item.version),
       date: dateKey || todayKey()
     }
@@ -136,13 +168,14 @@ function parseMidvash(raw, dateKey, version) {
 
 function parseCache(raw) {
   try {
+    if (tooLarge(raw, MAX_CACHE_BYTES)) return emptyVerse()
     var data = JSON.parse(String(raw || ""))
     if (!data || !data.text || !data.reference) return emptyVerse()
     return {
-      text: String(data.text),
-      reference: String(data.reference),
+      text: sanitizeDisplayText(data.text, MAX_VERSE_CHARS),
+      reference: sanitizeDisplayText(data.reference, MAX_REFERENCE_CHARS),
       version: normalizeVersion(data.version),
-      date: String(data.date || "")
+      date: clampChars(String(data.date || ""), 32)
     }
   } catch (e) {
     return emptyVerse()
@@ -151,6 +184,7 @@ function parseCache(raw) {
 
 function parsePrefs(raw) {
   try {
+    if (tooLarge(raw, MAX_PREFS_BYTES)) return { version: DEFAULT_VERSION }
     var data = JSON.parse(String(raw || ""))
     return { version: normalizeVersion(data && data.version) }
   } catch (e) {

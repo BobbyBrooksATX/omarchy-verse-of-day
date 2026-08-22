@@ -62,7 +62,7 @@ Panel {
       statusNote = ""
       return
     }
-    cacheFile.reload()
+    cacheReadProc.running = true
     Qt.callLater(function() {
       if (verse.date === today && verse.text !== "" && Model.normalizeVersion(verse.version) === preferredVersion)
         return
@@ -132,29 +132,57 @@ Panel {
     Qt.openUrlExternally(Model.bibleComUrl(verseReference, verseVersion))
   }
 
+  // Watch only — never call text()/data() so FileView does not buffer the file.
+  // Reads go through size-capped Process below (stat + head -c).
   FileView {
-    id: prefsFile
+    id: prefsWatch
     path: Quickshell.env("HOME") + "/.local/state/omarchy-votd/prefs.json"
     watchChanges: true
+    preload: false
     printErrors: false
-    onFileChanged: reload()
-    onLoaded: {
-      var prefs = Model.parsePrefs(text())
-      root.preferredVersion = prefs.version
-    }
+    onFileChanged: prefsReadProc.running = true
   }
 
   FileView {
-    id: cacheFile
+    id: cacheWatch
     path: Quickshell.env("HOME") + "/.cache/omarchy-votd/today.json"
     watchChanges: true
+    preload: false
     printErrors: false
-    onFileChanged: reload()
-    onLoaded: {
-      var cached = Model.parseCache(text())
-      if (cached.text && cached.date === Model.todayKey()
-          && Model.normalizeVersion(cached.version) === root.preferredVersion)
-        root.verse = cached
+    onFileChanged: cacheReadProc.running = true
+  }
+
+  Process {
+    id: prefsReadProc
+    // Prefs are tiny; refuse anything over 512 bytes.
+    command: ["bash", "-c",
+      "f=\"$HOME/.local/state/omarchy-votd/prefs.json\"; "
+      + "[ -f \"$f\" ] || exit 0; "
+      + "s=$(wc -c < \"$f\"); [ \"$s\" -le 512 ] || exit 2; "
+      + "head -c 512 \"$f\""]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var prefs = Model.parsePrefs(text)
+        root.preferredVersion = prefs.version
+      }
+    }
+  }
+
+  Process {
+    id: cacheReadProc
+    // Cache holds one verse JSON; refuse anything over 8 KiB.
+    command: ["bash", "-c",
+      "f=\"$HOME/.cache/omarchy-votd/today.json\"; "
+      + "[ -f \"$f\" ] || exit 0; "
+      + "s=$(wc -c < \"$f\"); [ \"$s\" -le 8192 ] || exit 2; "
+      + "head -c 8192 \"$f\""]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var cached = Model.parseCache(text)
+        if (cached.text && cached.date === Model.todayKey()
+            && Model.normalizeVersion(cached.version) === root.preferredVersion)
+          root.verse = cached
+      }
     }
   }
 
@@ -172,17 +200,26 @@ Panel {
     interval: 1200
     running: true
     onTriggered: {
-      prefsFile.reload()
+      prefsReadProc.running = true
       Qt.callLater(root.ensureToday)
     }
   }
 
   // Step 1: YouVersion daily reference (USFM calendar)
+  // Cap download (--max-filesize) and pipe (head -c) so StdioCollector cannot grow unbounded.
   Process {
     id: fetchProc
-    command: ["curl", "-fsS", "--max-time", "12", "-A", "omarchy-verse-of-day", Model.YOUVERSION_VOTD_URL]
+    command: ["bash", "-c",
+      "curl -fsS --max-time 12 --max-filesize 65536 -A omarchy-verse-of-day -- "
+      + Model.YOUVERSION_VOTD_URL + " | head -c 65536"]
     stdout: StdioCollector {
       onStreamFinished: {
+        if (Model.tooLarge(text, Model.MAX_YOUVERSION_BYTES)) {
+          root.loading = false
+          root.fetchFailed = true
+          root.statusNote = "YouVersion response too large"
+          return
+        }
         var ref = Model.parseYouVersionVotd(text)
         if (!ref) {
           root.loading = false
@@ -191,7 +228,10 @@ Panel {
           return
         }
         root.pendingReference = ref
-        textProc.command = ["curl", "-fsS", "--max-time", "10", "-A", "omarchy-verse-of-day", Model.midvashUrl(ref, root.preferredVersion)]
+        // $1 is the Midvash URL — keeps it out of the shell string body
+        textProc.command = ["bash", "-c",
+          "curl -fsS --max-time 10 --max-filesize 16384 -A omarchy-verse-of-day -- \"$1\" | head -c 16384",
+          "midvash", Model.midvashUrl(ref, root.preferredVersion)]
         textProc.running = true
       }
     }
@@ -209,10 +249,16 @@ Panel {
     id: textProc
     stdout: StdioCollector {
       onStreamFinished: {
+        if (Model.tooLarge(text, Model.MAX_MIDVASH_BYTES)) {
+          root.loading = false
+          root.fetchFailed = true
+          root.statusNote = "Verse response too large"
+          return
+        }
         var parsed = Model.parseMidvash(text, Model.todayKey(), root.preferredVersion)
         if (parsed.text) {
           if (!parsed.reference && root.pendingReference)
-            parsed.reference = root.pendingReference
+            parsed.reference = Model.sanitizeDisplayText(root.pendingReference, Model.MAX_REFERENCE_CHARS)
           root.applyVerse(parsed)
         } else {
           root.loading = false
@@ -286,6 +332,7 @@ Panel {
         Text {
           width: parent.width
           visible: verseReference !== ""
+          textFormat: Text.PlainText
           text: verseReference + " · " + verseVersion
           color: root.barForeground
           opacity: 0.75
@@ -296,6 +343,7 @@ Panel {
 
         Text {
           width: parent.width
+          textFormat: Text.PlainText
           text: verseText !== "" ? verseText
                 : (loading ? "Loading…" : (fetchFailed ? "No verse loaded yet." : "Fetching…"))
           color: root.barForeground
@@ -340,6 +388,7 @@ Panel {
         Text {
           width: parent.width
           visible: statusNote !== ""
+          textFormat: Text.PlainText
           text: statusNote
           color: root.barForeground
           opacity: 0.6
