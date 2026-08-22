@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "bobby.verse-of-day",
   "name": "Verse of the Day",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Bobby Brooks",
   "license": "MIT",
-  "description": "Daily Bible verse on the Omarchy bar. Click the book icon to read it.",
+  "description": "Daily Bible verse on the Omarchy bar (ESV default; NIV/KJV toggle).",
   "homepage": "https://github.com/BobbyBrooksATX/omarchy-verse-of-day",
   "kinds": [
     "bar-widget"

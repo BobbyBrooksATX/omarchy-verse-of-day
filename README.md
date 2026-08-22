@@ -2,7 +2,7 @@
 
 An [Omarchy](https://omarchy.org) bar widget that shows today’s Bible verse.
 
-Click the book icon (or press your hotkey) to read the full passage. Right-click copies it. Middle-click refreshes.
+Click the book icon (or press your hotkey) to read the full passage. Defaults to **ESV**; you can cycle to NIV or KJV from the panel or keyboard.
 
 ![preview](preview.png)
 
@@ -31,17 +31,32 @@ Pick any unused combo if you already use Super+B.
 
 ## Use
 
-| Action | What it does |
-|--------|----------------|
-| Left click / Super+B | Open or close the panel |
-| Right click | Copy verse + reference |
-| Middle click | Force refresh |
-| Ctrl+C in panel | Copy |
-| Ctrl+O in panel | Open on Bible.com |
-| Ctrl+R in panel | Refresh |
+### Keyboard (panel open)
+
+| Shortcut | What it does |
+|----------|----------------|
+| Super+B (if bound) | Open or close the panel |
+| Ctrl+C | Copy verse + reference |
+| Ctrl+V | Cycle version: ESV → NIV → KJV → ESV |
+| Ctrl+O | Open on Bible.com |
+| Ctrl+R | Force refresh |
 | Escape | Close |
 
-The verse is fetched once per day from [OurManna](https://www.ourmanna.com/) (NIV) and cached under `~/.cache/omarchy-votd/`. Offline, yesterday’s cache is not reused across days; open the panel when online to refill.
+### Mouse / trackpad (bar icon)
+
+| Action | What it does |
+|--------|----------------|
+| Left click | Open or close the panel |
+| Right click | Copy verse + reference |
+| Middle click | Force refresh |
+
+In the open panel, the version button (labeled ESV / NIV / KJV) does the same cycle as Ctrl+V. Your choice is remembered in `~/.local/state/omarchy-votd/prefs.json`.
+
+## How it works
+
+1. Today’s **reference** comes from [OurManna](https://www.ourmanna.com/).
+2. The **text** is loaded in your preferred version from [Midvash](https://api.midvash.com/) (ESV, NIV, or KJV).
+3. Results are cached under `~/.cache/omarchy-votd/` for that day + version.
 
 ## Remove
 
@@ -59,4 +74,4 @@ MIT
 
 ## Credits
 
-Daily verse selection provided by [OurManna](https://www.ourmanna.com/). Not affiliated with YouVersion or Life.Church.
+Daily verse selection provided by [OurManna](https://www.ourmanna.com/). Translation text via [Midvash](https://api.midvash.com/). Not affiliated with YouVersion or Life.Church.
