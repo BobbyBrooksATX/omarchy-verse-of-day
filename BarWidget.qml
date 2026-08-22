@@ -70,8 +70,8 @@ BarWidget {
     width: root.pillSize
     height: root.pillSize
     bar: root.bar
-    // Icon only — reference/verse live in the centered panel
-    text: "\uf02d"
+    // Cross icon — reference/verse live in the centered panel
+    text: "\u271D"
     slotSize: root.pillSize
     tooltipText: panelLoader.item && panelLoader.item.verseReference !== ""
                  ? ("Verse of the Day — " + panelLoader.item.verseReference)
