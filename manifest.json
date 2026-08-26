@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "bobby.verse-of-day",
   "name": "Verse of the Day",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "author": "Bobby Brooks",
   "license": "MIT",
   "description": "YouVersion Verse of the Day on the Omarchy bar (ESV default; NIV/KJV toggle).",

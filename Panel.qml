@@ -27,6 +27,17 @@ Panel {
   readonly property string verseReference: verse.reference || ""
   readonly property string verseVersion: verse.version || preferredVersion
   readonly property string barLabel: Model.shortLabel(verseReference)
+  // Neutralize rich-text metacharacters so bar tooltips stay plain.
+  readonly property string barTooltipText: {
+    var ref = String(verseReference || "").replace(/[&<>]/g, "")
+    return ref !== "" ? ("Verse of the Day — " + ref) : "Verse of the Day"
+  }
+  readonly property string ioHelper: {
+    var u = String(Qt.resolvedUrl("votd-io.py"))
+    if (u.indexOf("file://") === 0)
+      return decodeURIComponent(u.slice(7))
+    return u
+  }
 
   function open() {
     openedFromHotkey = false
@@ -101,20 +112,13 @@ Panel {
   }
 
   function persistCache(next) {
-    var payload = Model.cachePayload(next).replace(/'/g, "'\\''")
-    cacheWriteProc.command = [
-      "bash", "-c",
-      "mkdir -p \"$HOME/.cache/omarchy-votd\" && printf '%s\\n' '" + payload + "' > \"$HOME/.cache/omarchy-votd/today.json\""
-    ]
+    // Payload is a Process argv entry — never concatenated into bash -c.
+    cacheWriteProc.command = ["python3", root.ioHelper, "write", "cache", Model.cachePayload(next)]
     cacheWriteProc.running = true
   }
 
   function persistPrefs() {
-    var payload = Model.prefsPayload(preferredVersion).replace(/'/g, "'\\''")
-    prefsWriteProc.command = [
-      "bash", "-c",
-      "mkdir -p \"$HOME/.local/state/omarchy-votd\" && printf '%s\\n' '" + payload + "' > \"$HOME/.local/state/omarchy-votd/prefs.json\""
-    ]
+    prefsWriteProc.command = ["python3", root.ioHelper, "write", "prefs", Model.prefsPayload(preferredVersion)]
     prefsWriteProc.running = true
   }
 
@@ -133,7 +137,7 @@ Panel {
   }
 
   // Watch only — never call text()/data() so FileView does not buffer the file.
-  // Reads go through size-capped Process below (stat + head -c).
+  // Reads go through votd-io.py (no-follow, regular-file, size-capped).
   FileView {
     id: prefsWatch
     path: Quickshell.env("HOME") + "/.local/state/omarchy-votd/prefs.json"
@@ -154,12 +158,8 @@ Panel {
 
   Process {
     id: prefsReadProc
-    // Prefs are tiny; refuse anything over 512 bytes.
-    command: ["bash", "-c",
-      "f=\"$HOME/.local/state/omarchy-votd/prefs.json\"; "
-      + "[ -f \"$f\" ] || exit 0; "
-      + "s=$(wc -c < \"$f\"); [ \"$s\" -le 512 ] || exit 2; "
-      + "head -c 512 \"$f\""]
+    // Size-capped, no-follow, regular-file only (see votd-io.py).
+    command: ["python3", root.ioHelper, "read", "prefs"]
     stdout: StdioCollector {
       onStreamFinished: {
         var prefs = Model.parsePrefs(text)
@@ -170,12 +170,8 @@ Panel {
 
   Process {
     id: cacheReadProc
-    // Cache holds one verse JSON; refuse anything over 8 KiB.
-    command: ["bash", "-c",
-      "f=\"$HOME/.cache/omarchy-votd/today.json\"; "
-      + "[ -f \"$f\" ] || exit 0; "
-      + "s=$(wc -c < \"$f\"); [ \"$s\" -le 8192 ] || exit 2; "
-      + "head -c 8192 \"$f\""]
+    // Size-capped, no-follow, regular-file only (see votd-io.py).
+    command: ["python3", root.ioHelper, "read", "cache"]
     stdout: StdioCollector {
       onStreamFinished: {
         var cached = Model.parseCache(text)
@@ -210,8 +206,8 @@ Panel {
   Process {
     id: fetchProc
     command: ["bash", "-c",
-      "curl -fsS --max-time 12 --max-filesize 65536 -A omarchy-verse-of-day -- "
-      + Model.YOUVERSION_VOTD_URL + " | head -c 65536"]
+      "curl -fsS --max-time 12 --max-filesize 65536 -A omarchy-verse-of-day -- \"$1\" | head -c 65536",
+      "youversion", Model.YOUVERSION_VOTD_URL]
     stdout: StdioCollector {
       onStreamFinished: {
         if (Model.tooLarge(text, Model.MAX_YOUVERSION_BYTES)) {

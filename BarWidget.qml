@@ -73,8 +73,8 @@ BarWidget {
     // Cross icon — reference/verse live in the centered panel
     text: "\u271D"
     slotSize: root.pillSize
-    tooltipText: panelLoader.item && panelLoader.item.verseReference !== ""
-                 ? ("Verse of the Day — " + panelLoader.item.verseReference)
+    tooltipText: panelLoader.item && panelLoader.item.barTooltipText
+                 ? panelLoader.item.barTooltipText
                  : "Verse of the Day"
 
     onPressed: function(b) {

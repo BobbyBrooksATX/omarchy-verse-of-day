@@ -68,7 +68,7 @@ omarchy plugin remove bobby.verse-of-day
 
 ## Requirements
 
-Omarchy with `omarchy-shell`, `curl`, and `wl-copy` (already on a normal Omarchy install). Network access to `nodejs.bible.com` (calendar) and `api.midvash.com` (text).
+Omarchy with `omarchy-shell`, `curl`, `python3`, and `wl-copy` (already on a normal Omarchy install). Network access to `nodejs.bible.com` (calendar) and `api.midvash.com` (text).
 
 ## License
 
@@ -82,6 +82,10 @@ Inspired by [DHH](https://x.com/dhh) & [NetworkChuck](https://x.com/NetworkChuck
 
 ## Hardening
 
-- Remote fetches use `curl --max-filesize` plus `head -c` so `StdioCollector` cannot buffer unbounded bodies (64 KiB YouVersion calendar, 16 KiB Midvash).
-- Prefs/cache are not loaded via `FileView.text()`; FileView only watches for changes, and reads go through size-capped `head -c` (512 B / 8 KiB).
-- Verse/reference text is sanitized and shown with `textFormat: Text.PlainText` so API content cannot hit QML AutoText/HTML sinks.
+- Remote fetches use `curl --max-time` / `--max-filesize` plus `head -c` so `StdioCollector` cannot buffer unbounded bodies (64 KiB YouVersion calendar, 16 KiB Midvash). Both URLs are passed as `$1`, not concatenated into the shell string.
+- Prefs/cache directories (`~/.local/state/omarchy-votd`, `~/.cache/omarchy-votd`) are created or verified as real directories (not symlinks), owned by the current user, mode `0700`. A symlink or foreign-owned path is refused.
+- Writes are no-follow atomic regular-file replaces (temp in the verified dir, then rename). A destination that is a symlink or not a regular file is left alone. Resulting files are mode `0600`.
+- Reads are size-capped, no-follow, and regular-file only (`O_NOFOLLOW`); they do not follow a planted symlink with `test -f` / `wc` / `head`.
+- Cache/prefs JSON is passed to `votd-io.py` as an argv argument — never spliced into `bash -c`.
+- Prefs/cache are not loaded via `FileView.text()`; FileView only watches for changes (`preload: false`).
+- Verse/reference text is sanitized and shown with `textFormat: Text.PlainText` so API content cannot hit QML AutoText/HTML sinks. The bar tooltip strips `&<>` so a reference is not treated as rich text.
