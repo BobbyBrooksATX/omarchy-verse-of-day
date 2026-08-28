@@ -20,7 +20,8 @@ MAX_CACHE = 8192
 MAX_PREFS = 512
 
 OPEN_DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC | os.O_NOCTTY | os.O_NOFOLLOW
-OPEN_READ_FLAGS = os.O_RDONLY | os.O_CLOEXEC | os.O_NOCTTY | os.O_NOFOLLOW
+# O_NONBLOCK: a planted FIFO must not stall open() before fstat / size checks.
+OPEN_READ_FLAGS = os.O_RDONLY | os.O_CLOEXEC | os.O_NOCTTY | os.O_NOFOLLOW | os.O_NONBLOCK
 OPEN_WRITE_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC | os.O_NOFOLLOW
 
 
@@ -137,6 +138,10 @@ def _read_nofollow(dir_fd: int, name: str, max_bytes: int, path_label: str) -> b
     except OSError as exc:
         if exc.errno == errno.ELOOP:
             _die(f"refuse: {path_label} is a symlink")
+        # Writer-less FIFO write-open is ENXIO; a nonblocking read-open of a
+        # ready FIFO / device can raise EAGAIN. Either way, fail closed.
+        if exc.errno in (errno.ENXIO, errno.EAGAIN, errno.EWOULDBLOCK):
+            _die(f"refuse: {path_label} would block")
         _die(f"refuse: cannot read {path_label}: {exc}")
 
     try:
@@ -145,7 +150,15 @@ def _read_nofollow(dir_fd: int, name: str, max_bytes: int, path_label: str) -> b
             _die(f"refuse: {path_label} is not a regular file")
         if st.st_size > max_bytes:
             _die(f"refuse: {path_label} too large", 2)
-        return os.read(fd, max_bytes)
+        try:
+            data = os.read(fd, max_bytes + 1)
+        except OSError as exc:
+            if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                _die(f"refuse: {path_label} would block")
+            _die(f"refuse: cannot read {path_label}: {exc}")
+        if len(data) > max_bytes:
+            _die(f"refuse: {path_label} too large", 2)
+        return data
     finally:
         os.close(fd)
 
